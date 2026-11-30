@@ -2917,7 +2917,7 @@ const SC=createScannerCore(LabelCore,WarrantyPolicy,TRP);
 const StockImportCore=createScannerStockImportCore(SC,LabelCore,WarrantyPolicy);
 
 'use strict';
-const BUILD='build 2026.11.20-r4.0.5';
+const BUILD='build 2026.11.30-r4.0.6';
 const OLD_KEY='techRefresh.v3.scanner.devices',DB_NAME='techRefresh.scanner.durable.v2',DB_VERSION=1;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=SC.clone,uid=SC.id;
@@ -4556,6 +4556,37 @@ manageSessionDetail=function(id){const out=uhBaseSession.apply(this,arguments);t
  const rows=SC.sessionRows(S,id).slice().reverse();
  document.querySelectorAll('#modalContent .manager-item').forEach((art,i)=>{const t=rows[i],tag=art.querySelector('.protected-tag');if(!t||!tag||art.querySelector('[data-fdel]'))return;tag.outerHTML=uhButton(t);});
 }catch(e){console.warn('undo handover',e);}return out;};
+
+/* r4.0.6 — no reading left on the phone.
+   · "Export the whole day": one file with every user reading of the day, from all sessions.
+   · Every user export carries a list of all readings kept on this phone (the "manifest"), so Operational can tell which ones it never received.
+   · A bar shows today's total and how many readings were never exported. */
+const sdDevice=()=>{let d=null;try{d=JSON.parse(localStorage.getItem('tr-scanner-device')||'null');}catch(e){}if(!d||!d.id){d={id:'PH-'+Math.random().toString(36).slice(2,6).toUpperCase(),name:''};try{localStorage.setItem('tr-scanner-device',JSON.stringify(d));}catch(e){}}return d;};
+const sdExported=()=>{const x=new Set();for(const b of S.sessions||[])for(const e of b.exports||[])for(const id of e.recordIds||[])x.add(id);return x;};
+const sdSessionOf=id=>(S.sessions||[]).find(b=>(b.recordIds||[]).includes(id))||null;
+const sdDayOf=t=>{const b=sdSessionOf(t.id);return (b&&b.date)||t.date||String(t.recordedAt||'').slice(0,10);};
+function sdRows(days=10){const lim=new Date(Date.now()-days*864e5).toISOString().slice(0,10),ex=sdExported();return (S.transactions||[]).map(t=>{const b=sdSessionOf(t.id);return {t,b,day:sdDayOf(t),exported:ex.has(t.id)};}).filter(x=>x.day>=lim);}
+function sdManifest(){const d=sdDevice(),rows=sdRows();return {v:1,device:{id:d.id,name:d.name||''},builtAt:SC.now(),projectId:S.projectId||'',demo:!!S.demo,days:[...new Set(rows.map(x=>x.day))].sort(),receipts:rows.map(x=>({id:x.t.id,kind:x.t.shipment?'shipment':x.t.kind,day:x.day,at:x.t.recordedAt,mudid:x.t.user?.mudid||'',user:x.t.user?.name||'',asset:x.t.device?.asset||'',serial:x.t.device?.serial||'',engineer:x.t.engineer||'',session:x.b?.label||'',exported:x.exported}))};}
+(function(){const base=SC.sessionBundle;SC.sessionBundle=function(){const p=base.apply(this,arguments);try{p.manifest=sdManifest();}catch(e){}return p;};})();
+function sdDayPayload(day){const list=(S.sessions||[]).filter(b=>b.date===day&&(b.recordIds||[]).length),seen=new Set(),records=[];let v=2;if(!list.length)throw new Error('No user readings on '+day+'.');
+ for(const b of list){const p=SC.sessionBundle(S,b.id);v=Math.max(v,p.v);for(const r of p.records)if(!seen.has(r.id)){seen.add(r.id);records.push(r);}}
+ return {payload:{type:'trefresh-user-transactions',v,build:BUILD,bundleId:uid(),exportedAt:SC.now(),scope:'session',wholeDay:true,session:{id:'day-'+day+'-'+sdDevice().id,label:'Whole day '+day,date:day,period:'day'},records,manifest:sdManifest()},sessions:list};}
+(function(){const base=prepareExport;prepareExport=function(kind,requestedId=null){if(kind!=='day')return base.apply(this,arguments);
+ if(saving||photoBusy)throw new Error('Wait for saving / reading to finish.');const day=requestedId||TRP.day(),{payload,sessions}=sdDayPayload(day),d=sdDevice(),n=payload.records.length,name='day-'+day+'-'+safeFilename(d.name||d.id)+'-'+n+'records.json';
+ modal('Export the whole day',`<div class="notice good"><b>${n} user reading(s) · ${esc(day)}</b><p>Every reading of the day is in this one file, from ${sessions.length} session(s): ${esc(sessions.map(b=>b.label).join(', '))}.</p></div><div class="export-name">${esc(name)}</div><p class="small muted">Import this file in Operational. Readings imported before are recognised and not applied twice, so it is safe to export and import the whole day again at any time.</p><p class="small muted">Exporting does not delete data or release PCs.</p>`,btn('Cancel','close-modal')+btn(icon('share')+' Share / Send','share-prepared')+btn('Export JSON','download-prepared','primary'));
+ exportPacket={kind:'day',scopeId:day,payload:clone(payload),name};};})();
+(function(){const base=markExport;markExport=async function(p,method){if(p.kind!=='day')return base.apply(this,arguments);const ids=new Set(p.payload.records.map(r=>r.id));
+ await commit(s=>{for(const b of s.sessions){const mine=(b.recordIds||[]).filter(id=>ids.has(id));if(mine.length)b.exports.push({id:uid(),at:SC.now(),method,recordIds:mine,count:mine.length,wholeDay:true});}SC.event(s,'export-created',{kind:'day',scopeId:p.scopeId,count:ids.size,method});});};})();
+function sdBar(){const host=$('sessionSetup');if(!host||!host.parentNode)return;let el=$('sdBar');const rows=sdRows(),today=TRP.day(),t=rows.filter(x=>x.day===today),pend=rows.filter(x=>!x.exported),pt=pend.filter(x=>x.day===today).length,old=[...new Set(pend.filter(x=>x.day!==today).map(x=>x.day))].sort();
+ if(!rows.length){if(el)el.remove();return;}
+ if(!el){el=document.createElement('div');el.id='sdBar';host.parentNode.insertBefore(el,host);}
+ const d=sdDevice(),bad=pend.length>0,html=`<div style="border:2px solid ${bad?'#c0392b':'#1f9d57'};background:${bad?'#fdecea':'#e9f7ef'};color:#18243b;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.35"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><div style="flex:1 1 180px"><b>Today: ${t.length} reading(s)</b><br>${bad?`<b style="color:#c0392b">${pend.length} not exported yet</b>${old.length?' · '+old.map(x=>esc(x)).join(', '):''}`:'<span style="color:#14693a">✓ all exported</span>'}</div><button type="button" class="btn ${pt||!bad?'primary':''}" data-sd="day" data-day="${today}" ${t.length?'':'disabled'}>⬇ Export the whole day</button></div>${old.map(x=>`<div style="margin-top:8px"><button type="button" class="btn" data-sd="day" data-day="${esc(x)}">⬇ Export the whole day ${esc(x)} (${pend.filter(y=>y.day===x).length} not exported)</button></div>`).join('')}<div class="small muted" style="margin-top:6px">Phone: <b>${esc(d.name||d.id)}</b> · <a href="#" data-sd="name">rename</a> · tell Operational “${t.length}” at the end-of-day check</div></div>`;
+ if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html;}}
+(function(){const base=render;render=function(){const r=base.apply(this,arguments);try{sdBar();}catch(e){}return r;};})();
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-sd]');if(!b)return;e.preventDefault();e.stopPropagation();try{
+ if(b.dataset.sd==='day')prepareExport('day',b.dataset.day);
+ if(b.dataset.sd==='name'){const d=sdDevice(),v=prompt('Name of this phone (shown in Operational), for example “Delivery phone”:',d.name||'');if(v!==null){d.name=String(v).trim().slice(0,40);localStorage.setItem('tr-scanner-device',JSON.stringify(d));render();}}
+}catch(err){error(err);}},true);
 
 initial();window.SN.ready=load();
 </script></body></html>
