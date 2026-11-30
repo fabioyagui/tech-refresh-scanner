@@ -128,7 +128,8 @@ async function downloadCSV(name,lists){const txt='﻿'+csvRows(lists).map(r=>r.m
 function saveCSV(name,txt){const b=new Blob([txt],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
 function downloadCSV_old(name,lists){const txt='﻿'+csvRows(lists).map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\r\n');const b=new Blob([txt],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
 async function copyList(l){const t=csvRows([l]).map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(t);toast(l.items.length+' PCs copied · paste in Excel');}catch{toast('Copy not allowed here — use Export CSV',true);}}
-const fileName=l=>`PC-transfer-${(l.dest||'list').replace(/[^\w-]+/g,'_')}-${l.date}.csv`;
+const placeTag=l=>{const ps=[...new Set((l.items||[]).map(x=>String(x.place||'').trim()).filter(Boolean))];if(!ps.length)return '';const c=v=>v.replace(/[\\/:*?"<>|\s.,;]+/g,'_').replace(/^_+|_+$/g,'');let t=ps.slice(0,3).map(c).filter(Boolean).join('+');if(ps.length>3)t+='+'+(ps.length-3)+'more';return t?'-'+t.slice(0,60):'';};
+const fileName=l=>`PC-transfer-${(l.dest||'list').replace(/[^\w-]+/g,'_')}${placeTag(l)}-${l.date}.csv`;
 document.addEventListener('input',e=>{const l=cur();if(e.target.id==='fDate')l.date=e.target.value;if(e.target.id==='fDest')l.dest=e.target.value;if(e.target.id==='fNote')l.note=e.target.value;if(['fDate','fDest','fNote'].includes(e.target.id)){save();const i=document.querySelector('#listCard .info');if(i)i.innerHTML=`<b>${esc(l.dest||'—')}</b><div>Send date ${esc(l.date)}${l.note?' · '+esc(l.note):''}</div>`;}if(e.target.id==='inA'||e.target.id==='inS')slots();});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.a==='csv'){const l=cur();if(!l.items.length)return toast('The list is empty',true);downloadCSV(fileName(l),[l]);}
@@ -239,7 +240,7 @@ if(SM){try{const card=document.getElementById('camBtn')?.closest('section,.card,
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-place]');if(!b)return;DB.place=b.dataset.place;inp.value=DB.place;save();paint();toast('📍 '+DB.place);});
  new MutationObserver(()=>{clearTimeout(paint.t);paint.t=setTimeout(paint,60);}).observe(document.getElementById('items'),{childList:true});paint();}catch(e){console.warn('place',e);}}
 }</script><script>/* Version label — bump TBUILD on every change to this file so the phone shows what is loaded. */
-const TBUILD='build 2026.11.20-t1.14';
+const TBUILD='build 2026.11.30-t1.15';
 (()=>{try{const h=document.querySelector('h1');const s=document.createElement('div');s.id='tBuild';s.textContent=TBUILD;s.style.cssText='font:700 13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.3px;text-align:right;margin:0 0 6px;white-space:nowrap;color:#0e7a4b';const box=h&&h.parentNode&&h.parentNode!==document.body?h.parentNode:h;(box&&box.parentNode?box.parentNode:document.body).insertBefore(s,box||document.body.firstChild);}catch(e){}})();
 </script><script>/* t1.13: compact header — the mode description moves below the camera */
 try{const tp=document.querySelector('.top p'),nt=document.querySelector('p.note');if(tp&&nt){nt.textContent=tp.textContent;tp.remove();}const h=document.querySelector('.top h1');if(h)h.style.cssText+=';font-size:18px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';}catch(e){}</script>
