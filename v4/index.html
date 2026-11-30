@@ -2917,7 +2917,7 @@ const SC=createScannerCore(LabelCore,WarrantyPolicy,TRP);
 const StockImportCore=createScannerStockImportCore(SC,LabelCore,WarrantyPolicy);
 
 'use strict';
-const BUILD='build 2026.12.01-r4.0.10';
+const BUILD='build 2026.12.01-r4.0.11';
 const OLD_KEY='techRefresh.v3.scanner.devices',DB_NAME='techRefresh.scanner.durable.v2',DB_VERSION=1;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=SC.clone,uid=SC.id;
@@ -4603,15 +4603,18 @@ const sfHay=g=>[g.user.name,g.user.mudid,g.user.asset,g.user.serial,...g.records
  else if(q&&!list.querySelector('.inventory-row')){sfAll=true;let n=0;try{n=dailyAttendancePeople().filter(g=>sfHay(g).includes(q)).length;}finally{sfAll=false;}
   if(n)list.insertAdjacentHTML('beforeend',`<p style="margin-top:8px"><button type="button" class="btn primary" data-sf="toggle">Found ${n} on other days · show all days</button></p>`);}
  }catch(e){}return r;};})();
-/* r4.0.9 — tick the people found and export just those readings, straight from this list. */
+/* r4.0.9 — tick the people found and export just those readings, straight from this list.
+   r4.0.11 — the selection is kept across searches: everybody ticked is exported, also those the current search no longer shows. */
 const sfSel=new Set();let sfShown=[];
 const sfId=g=>sfAll?g.key:g.key+'|'+attendanceDate;
+function sfEvery(){const keep=sfAll;sfAll=true;try{return dailyAttendancePeople();}finally{sfAll=keep;}}
+function sfPicked(){return sfEvery().filter(g=>sfSel.has(g.key));}
 function sfCurrent(){const q=(attendanceFilter||'').trim().toLowerCase(),all=dailyAttendancePeople(attendanceDate);return !q?all:all.filter(g=>[g.user.name,g.user.mudid,g.user.asset,g.user.serial,...g.records.flatMap(t=>[t.device?.asset,t.device?.serial,t.engineer,t.returnOverride?.expectedAsset,t.returnOverride?.expectedSerial])].join(' ').toLowerCase().includes(q));}
 function sfDecorate(){const list=$('dailyAttendanceList');if(!list)return;sfShown=sfCurrent();const rows=[...list.querySelectorAll('.inventory-row')];if(rows.length!==sfShown.length){sfShown=[];return;}
  rows.forEach((el,k)=>{const id=sfId(sfShown[k]),head=el.querySelector('.row.between');if(head&&!head.querySelector('[data-sf-key]'))head.insertAdjacentHTML('afterbegin',`<label style="flex:0 0 auto;display:flex;align-items:center;padding:6px 10px 6px 0;cursor:pointer"><input type="checkbox" data-sf-key="${esc(id)}" ${sfSel.has(id)?'checked':''} style="width:24px;height:24px" aria-label="Select ${esc(sfShown[k].user.name||sfShown[k].user.mudid)}"></label>`);});
- const picked=sfShown.filter(g=>sfSel.has(sfId(g))),n=picked.length,recs=g=>g.reduce((a,x)=>a+x.records.length,0);let bar=$('sfBar');if(!rows.length){if(bar)bar.remove();return;}
+ const picked=sfPicked(),n=picked.length,hidden=picked.filter(g=>!sfShown.some(x=>sfId(x)===g.key)).length,recs=g=>g.reduce((a,x)=>a+x.records.length,0);let bar=$('sfBar');if(!rows.length&&!n){if(bar)bar.remove();return;}
  if(!bar){bar=document.createElement('div');bar.id='sfBar';bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';}if(bar.nextSibling!==list)list.parentNode.insertBefore(bar,list);
- bar.innerHTML=`<button type="button" class="btn primary" data-sfx="${n?'picked':'shown'}">⬇ Export ${n?n+' selected':'these '+sfShown.length} · ${recs(n?picked:sfShown)} reading(s)</button><button type="button" class="btn" data-sfx="${n?'none':'all'}">${n?'Clear selection':'Select all'}</button>`;}
+ bar.innerHTML=`<button type="button" class="btn primary" data-sfx="${n?'picked':'shown'}">⬇ Export ${n?n+' selected':'these '+sfShown.length} · ${recs(n?picked:sfShown)} reading(s)</button><button type="button" class="btn" data-sfx="${n?'none':'all'}">${n?'Clear selection':'Select all'}</button>${n?`<div class="small" style="flex:1 1 100%"><b>Selected:</b> ${esc(picked.map(g=>g.user.name||g.user.mudid).join(' · '))}${hidden?` <span class="muted">(${hidden} not shown by the current search, still selected)</span>`:''}</div>`:''}`;}
 (function(){const base=renderDailyAttendance;renderDailyAttendance=function(){const r=base.apply(this,arguments);try{sfDecorate();}catch(e){}return r;};})();
 function sfExport(groups){if(saving||photoBusy)throw new Error('Wait for saving / reading to finish.');const ids=new Set(groups.flatMap(g=>g.records.map(t=>t.id)));if(!ids.size)throw new Error('Nothing to export.');
  const records=[],seen=new Set();let v=2;for(const b of S.sessions||[]){if(!(b.recordIds||[]).some(id=>ids.has(id)))continue;const p=SC.sessionBundle(S,b.id);v=Math.max(v,p.v);for(const r of p.records)if(ids.has(r.id)&&!seen.has(r.id)){seen.add(r.id);records.push(r);}}
@@ -4623,7 +4626,7 @@ function sfExport(groups){if(saving||photoBusy)throw new Error('Wait for saving 
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.sfKey)return;if(t.checked)sfSel.add(t.dataset.sfKey);else sfSel.delete(t.dataset.sfKey);try{sfDecorate();}catch(x){}},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sfx]');if(!b)return;e.preventDefault();e.stopPropagation();try{const a=b.dataset.sfx;
  if(a==='all'){sfShown.forEach(g=>sfSel.add(sfId(g)));return renderDailyAttendance();}if(a==='none'){sfSel.clear();return renderDailyAttendance();}
- sfExport(a==='picked'?sfShown.filter(g=>sfSel.has(sfId(g))):sfShown);}catch(err){error(err);}},true);
+ sfExport(a==='picked'?sfPicked():sfShown);}catch(err){error(err);}},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sf]');if(!b)return;e.preventDefault();e.stopPropagation();sfAll=!sfAll;renderDailyAttendance();},true);
 
 /* r4.0.8 — once a workflow is chosen the camera is the first thing on the page; setup cards and lists come after it.
