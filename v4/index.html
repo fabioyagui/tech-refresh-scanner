@@ -2917,7 +2917,7 @@ const SC=createScannerCore(LabelCore,WarrantyPolicy,TRP);
 const StockImportCore=createScannerStockImportCore(SC,LabelCore,WarrantyPolicy);
 
 'use strict';
-const BUILD='build 2026.11.30-r4.0.6';
+const BUILD='build 2026.12.01-r4.0.7';
 const OLD_KEY='techRefresh.v3.scanner.devices',DB_NAME='techRefresh.scanner.durable.v2',DB_VERSION=1;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=SC.clone,uid=SC.id;
@@ -4587,6 +4587,23 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
  if(b.dataset.sd==='day')prepareExport('day',b.dataset.day);
  if(b.dataset.sd==='name'){const d=sdDevice(),v=prompt('Name of this phone (shown in Operational), for example “Delivery phone”:',d.name||'');if(v!==null){d.name=String(v).trim().slice(0,40);localStorage.setItem('tr-scanner-device',JSON.stringify(d));render();}}
 }catch(err){error(err);}},true);
+
+/* r4.0.7 — "Find someone who already came" can search every day kept on this phone, not only the selected date. */
+let sfAll=false;
+(function(){const base=dailyAttendancePeople;dailyAttendancePeople=function(date){if(!sfAll)return base.apply(this,arguments);
+ const days=[...new Set((S.transactions||[]).filter(t=>t&&t.user&&!t.shipment&&t.date).map(t=>t.date))].sort().reverse(),out=[];
+ for(const d of days)for(const g of base.call(this,d))out.push({...g,key:g.key+'|'+d,user:{...g.user,name:(g.user.name||g.user.mudid||'')+' · '+d}});
+ return out;};})();
+const sfHay=g=>[g.user.name,g.user.mudid,g.user.asset,g.user.serial,...g.records.flatMap(t=>[t.device?.asset,t.device?.serial,t.engineer])].join(' ').toLowerCase();
+(function(){const base=renderDailyAttendance;renderDailyAttendance=function(){const r=base.apply(this,arguments);try{const card=$('dailyAttendance');if(!card||card.hidden)return r;const di=$('attendanceDate');
+ if(di&&!$('sfAllBtn')){const f=di.closest('.field');if(f)f.insertAdjacentHTML('afterend','<button type="button" class="btn" id="sfAllBtn" data-sf="toggle" style="flex:0 0 auto"></button>');}
+ const b=$('sfAllBtn');if(b){b.textContent=sfAll?'✓ All days':'All days';b.setAttribute('aria-pressed',String(sfAll));b.classList.toggle('primary',sfAll);}if(di)di.disabled=sfAll;
+ const list=$('dailyAttendanceList'),q=(attendanceFilter||'').trim().toLowerCase();
+ if(sfAll){setText('dailyAttendanceTitle','Attendance · all days on this phone');const empty=list.querySelector('p.muted');if(empty&&list.children.length===1)empty.textContent=q?'No matching visitor on any day kept on this phone.':'No attendance records on this phone yet.';}
+ else if(q&&!list.querySelector('.inventory-row')){sfAll=true;let n=0;try{n=dailyAttendancePeople().filter(g=>sfHay(g).includes(q)).length;}finally{sfAll=false;}
+  if(n)list.insertAdjacentHTML('beforeend',`<p style="margin-top:8px"><button type="button" class="btn primary" data-sf="toggle">Found ${n} on other days · show all days</button></p>`);}
+ }catch(e){}return r;};})();
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sf]');if(!b)return;e.preventDefault();e.stopPropagation();sfAll=!sfAll;renderDailyAttendance();},true);
 
 initial();window.SN.ready=load();
 </script></body></html>
