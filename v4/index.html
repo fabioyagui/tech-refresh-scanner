@@ -2917,7 +2917,7 @@ const SC=createScannerCore(LabelCore,WarrantyPolicy,TRP);
 const StockImportCore=createScannerStockImportCore(SC,LabelCore,WarrantyPolicy);
 
 'use strict';
-const BUILD='build 2026.12.01-r4.0.9';
+const BUILD='build 2026.12.01-r4.0.10';
 const OLD_KEY='techRefresh.v3.scanner.devices',DB_NAME='techRefresh.scanner.durable.v2',DB_VERSION=1;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=SC.clone,uid=SC.id;
@@ -4626,14 +4626,35 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  sfExport(a==='picked'?sfShown.filter(g=>sfSel.has(sfId(g))):sfShown);}catch(err){error(err);}},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sf]');if(!b)return;e.preventDefault();e.stopPropagation();sfAll=!sfAll;renderDailyAttendance();},true);
 
-/* r4.0.8 — once a workflow is chosen the camera is the first thing on the page; setup cards and lists come after it. */
-(function(){const st=document.createElement('style');st.textContent=`
-body[data-flow]:not([data-flow=""]) main.shell{display:flex;flex-direction:column}
-body[data-flow]:not([data-flow=""]) main.shell>*{flex:0 0 auto;min-width:0}
-body[data-flow]:not([data-flow=""]) main.shell>#storageBanner,body[data-flow]:not([data-flow=""]) main.shell>#migrationBanner{order:-3}
-body[data-flow]:not([data-flow=""]) main.shell>#camera{order:-2;margin-top:0}
-body[data-flow]:not([data-flow=""]) main.shell>#captureAlert,body[data-flow]:not([data-flow=""]) main.shell>#captureLink,body[data-flow]:not([data-flow=""]) main.shell>#sxPanel,body[data-flow]:not([data-flow=""]) main.shell>#captureRecovery,body[data-flow]:not([data-flow=""]) main.shell>#stockRegistrationPanel,body[data-flow]:not([data-flow=""]) main.shell>#shipmentCapture,body[data-flow]:not([data-flow=""]) main.shell>#adapterCapture,body[data-flow]:not([data-flow=""]) main.shell>#captureDetails{order:-1}`;document.head.appendChild(st);
- let last='';const base=render;render=function(){const r=base.apply(this,arguments);try{const f=document.body.dataset.flow||'';if(f&&f!==last){const c=$('camera');if(c)requestAnimationFrame(()=>{try{c.scrollIntoView({block:'start'});window.scrollBy(0,-8);}catch(e){}});}last=f;}catch(e){}return r;};})();
+/* r4.0.8 — once a workflow is chosen the camera is the first thing on the page; setup cards and lists come after it.
+   r4.0.10 — smaller page header, a one-line workflow switch above the camera, camera sized to fill the rest of the screen,
+   and "Recognized device · details" moved to the end of the page. */
+(function(){const F='body[data-flow]:not([data-flow=""]) main.shell',st=document.createElement('style');st.textContent=`
+header{padding:4px 12px!important}
+header .brand{gap:8px}
+header .brand p{display:none}
+header .brand-icon{width:26px!important;height:26px!important;border-radius:8px}
+header .brand-icon svg{width:16px;height:16px}
+header .brand h1{font-size:15px!important;line-height:1.1}
+.workspace-nav{padding:4px 10px!important}
+.workspace-nav button{min-height:34px!important}
+.workspace-nav .nav-adapter{padding:5px 10px!important}
+#stFlow{display:none}
+${F}{display:flex;flex-direction:column;padding-top:6px}
+${F}>#camera:not(.minimized):not(.compact){--camera-height:clamp(400px,calc(100svh - 138px),700px)}
+${F}>#camera.compact:not(.minimized){--camera-height:clamp(400px,calc(100svh - 138px),570px)}
+${F}>*{flex:0 0 auto;min-width:0}
+${F}>#storageBanner,${F}>#migrationBanner{order:-4}
+${F}>#stFlow{order:-3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px}
+#stFlow button{min-height:36px;border-radius:10px;border:1px solid var(--line,#c5d0e4);background:#fff;color:var(--ink,#18243b);font:750 12px system-ui;padding:4px 2px;line-height:1.15}
+#stFlow button[aria-pressed="true"]{background:#163d79;border-color:#163d79;color:#fff}
+${F}>#camera{order:-2;margin:0 0 10px}
+${F}>#captureAlert,${F}>#captureLink,${F}>#sxPanel,${F}>#captureRecovery,${F}>#stockRegistrationPanel,${F}>#shipmentCapture,${F}>#adapterCapture{order:-1}
+${F}>#captureDetails{order:60}
+${F}>footer{order:99}
+main.shell>#captureDetails{order:60}`;document.head.appendChild(st);
+ const strip=()=>{const m=document.querySelector('main.shell');if(!m||$('stFlow'))return;const d=document.createElement('div');d.id='stFlow';d.setAttribute('aria-label','Workflow');d.innerHTML=[['stock','Stock intake'],['delivery','New PC handover'],['user-return','Old PC return']].map(([k,l])=>`<button type="button" data-action="workflow" data-workflow="${k}" aria-pressed="false">${l}</button>`).join('');m.insertBefore(d,m.firstChild);};
+ let last='';const base=render;render=function(){try{strip();}catch(e){}const r=base.apply(this,arguments);try{const f=document.body.dataset.flow||'';if(f&&f!==last)requestAnimationFrame(()=>{try{window.scrollTo(0,0);}catch(e){}});last=f;}catch(e){}return r;};})();
 
 initial();window.SN.ready=load();
 </script></body></html>
