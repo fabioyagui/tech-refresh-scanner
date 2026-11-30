@@ -2917,7 +2917,7 @@ const SC=createScannerCore(LabelCore,WarrantyPolicy,TRP);
 const StockImportCore=createScannerStockImportCore(SC,LabelCore,WarrantyPolicy);
 
 'use strict';
-const BUILD='build 2026.12.01-r4.0.7';
+const BUILD='build 2026.12.01-r4.0.8';
 const OLD_KEY='techRefresh.v3.scanner.devices',DB_NAME='techRefresh.scanner.durable.v2',DB_VERSION=1;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=SC.clone,uid=SC.id;
@@ -4604,6 +4604,15 @@ const sfHay=g=>[g.user.name,g.user.mudid,g.user.asset,g.user.serial,...g.records
   if(n)list.insertAdjacentHTML('beforeend',`<p style="margin-top:8px"><button type="button" class="btn primary" data-sf="toggle">Found ${n} on other days · show all days</button></p>`);}
  }catch(e){}return r;};})();
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sf]');if(!b)return;e.preventDefault();e.stopPropagation();sfAll=!sfAll;renderDailyAttendance();},true);
+
+/* r4.0.8 — once a workflow is chosen the camera is the first thing on the page; setup cards and lists come after it. */
+(function(){const st=document.createElement('style');st.textContent=`
+body[data-flow]:not([data-flow=""]) main.shell{display:flex;flex-direction:column}
+body[data-flow]:not([data-flow=""]) main.shell>*{flex:0 0 auto;min-width:0}
+body[data-flow]:not([data-flow=""]) main.shell>#storageBanner,body[data-flow]:not([data-flow=""]) main.shell>#migrationBanner{order:-3}
+body[data-flow]:not([data-flow=""]) main.shell>#camera{order:-2;margin-top:0}
+body[data-flow]:not([data-flow=""]) main.shell>#captureAlert,body[data-flow]:not([data-flow=""]) main.shell>#captureLink,body[data-flow]:not([data-flow=""]) main.shell>#sxPanel,body[data-flow]:not([data-flow=""]) main.shell>#captureRecovery,body[data-flow]:not([data-flow=""]) main.shell>#stockRegistrationPanel,body[data-flow]:not([data-flow=""]) main.shell>#shipmentCapture,body[data-flow]:not([data-flow=""]) main.shell>#adapterCapture,body[data-flow]:not([data-flow=""]) main.shell>#captureDetails{order:-1}`;document.head.appendChild(st);
+ let last='';const base=render;render=function(){const r=base.apply(this,arguments);try{const f=document.body.dataset.flow||'';if(f&&f!==last){const c=$('camera');if(c)requestAnimationFrame(()=>{try{c.scrollIntoView({block:'start'});window.scrollBy(0,-8);}catch(e){}});}last=f;}catch(e){}return r;};})();
 
 initial();window.SN.ready=load();
 </script></body></html>
